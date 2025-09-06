@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package casms.scenegraphbus;
+
+// 1. 基础类型
+message Identifier {
+	int64 value = 1;
+}
+
+message Timestamp {
+	int64 time_us = 1;
+}
+
+message Vector3 {
+	double x = 1;
+	double y = 2;
+	double z = 3;
+}
+
+message Vector4 {
+	double x = 1;
+	double y = 2;
+	double z = 3;
+	double w = 4;
+}
+
+// 2. 旧的、基于Rigidbody的实体状态 (保持不变以兼容)
+message Kinematic {
+	Vector3 position = 1;
+	Vector3 velocity = 2;
+	Vector3 acceleration = 3;
+	Vector4 orientation = 4;
+	Vector3 angle_rates = 5;
+	Timestamp timestamp = 6;
+	float influence = 7;
+	float influenceFalloff = 8;
+}
+
+message SpringConstraint {
+	Identifier constraintId = 1;
+	Identifier connectedId = 3;
+	Vector3 anchor = 4;
+	Vector3 connectedAnchor = 5;
+	double spring = 6;
+	double damper = 7;
+}
+
+message UpdateEntity {
+	Identifier id = 1;
+	Kinematic kine_state = 2;
+	SpringConstraint spring_constraint = 5;
+}
+
+// 3. 专门为布料影响力场设计的全新消息类型
+message KinematicPointUpdate {
+	uint32 vertex_index = 1;
+	Vector3 position = 2;
+	Vector3 velocity = 3;
+	float influence = 4;
+}
+
+message ClothStateUpdate {
+	Identifier id = 1;
+	repeated KinematicPointUpdate point_updates = 2;
+	Timestamp timestamp = 3;
+}
+
+// 4. 顶层消息，使用 "oneof" 关键字来处理互斥的负载
+message Message {
+	// --- Header ---
+	Identifier to = 1;
+	Identifier from = 2;
+	Identifier msg_id = 3;
+	Timestamp sent_at = 4;
+	Timestamp valid_at = 5;
+
+	enum MESSAGETYPE {
+		NONE = 0;
+		UPDATE_ENTITY = 4;
+		UPDATE_CLOTH = 5;
+	}
+	MESSAGETYPE type = 6;
+
+	// 使用 oneof 来包装两个互斥的负载字段
+	oneof payload {
+		UpdateEntity msg_update_entity = 8;
+		ClothStateUpdate msg_cloth_update = 9;
+	}
+}
